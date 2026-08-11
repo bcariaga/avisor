@@ -20,14 +20,21 @@ type MongoRepository struct {
 	connString     string
 	dbName         string
 	collectionName string
+	client         *mongo.Client
 }
 
 func CreateMongoRepository(connString, dbName, collectionName string) *MongoRepository {
+	client, err := getMongoClient()
+	if err != nil {
+		panic(err)
+	}
 	return &MongoRepository{
 		connString:     connString,
 		dbName:         dbName,
 		collectionName: collectionName,
+		client:         client,
 	}
+
 }
 
 func (this *MongoRepository) FindByNameContains(ctx context.Context, findTerms domain.PaginatedQuery[domain.NameTerm]) (domain.Page[domain.PublicWorks], error) {
@@ -40,13 +47,7 @@ func (this *MongoRepository) FindByNameContains(ctx context.Context, findTerms d
 		TotalPages: 0,
 	}
 
-	client, err := getMongoClient()
-	if err != nil {
-		return emptyPage, err
-	}
-	defer disconnectMongo(ctx, client)
-
-	clientDatabase := client.Database(this.dbName)
+	clientDatabase := this.client.Database(this.dbName)
 	collection := clientDatabase.Collection(this.collectionName)
 	filter := buildPublicWorksNameFilter(findTerms.Request.Name)
 	totalItems, err := collection.CountDocuments(ctx, filter)
@@ -100,13 +101,7 @@ func (this *MongoRepository) FindByGeo(ctx context.Context, geoTerms domain.Pagi
 		TotalPages: 0,
 	}
 
-	client, err := getMongoClient()
-	if err != nil {
-		return emptyPage, err
-	}
-	defer disconnectMongo(ctx, client)
-
-	clientDatabase := client.Database(this.dbName)
+	clientDatabase := this.client.Database(this.dbName)
 	collection := clientDatabase.Collection(this.collectionName)
 	filter, err := buildPublicWorksGeoFilter(geoTerms.Request.Lat, geoTerms.Request.Lon, geoTerms.Request.Radius)
 	if err != nil {
